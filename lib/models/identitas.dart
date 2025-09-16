@@ -13,7 +13,6 @@ class Identitas {
   String desa;
   String kecamatan;
   String kabupaten;
-  String provinsi;
   String kodePos;
   String namaAyah;
   String namaIbu;
@@ -35,7 +34,6 @@ class Identitas {
     required this.desa,
     required this.kecamatan,
     required this.kabupaten,
-    required this.provinsi,
     required this.kodePos,
     required this.namaAyah,
     required this.namaIbu,

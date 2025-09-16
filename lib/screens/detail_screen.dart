@@ -58,7 +58,7 @@ class DetailScreen extends StatelessWidget {
             _buildDetailRow(Icons.credit_card, "NIK", identitas.nik),
             _buildDetailRow(Icons.home, "Alamat",
                 "${identitas.jalan}, RT/RW ${identitas.rtRw}, ${identitas.dusun}, ${identitas.desa}, "
-                "${identitas.kecamatan}, ${identitas.kabupaten}, ${identitas.provinsi}, ${identitas.kodePos}"),
+                "${identitas.kecamatan}, ${identitas.kabupaten},  ${identitas.kodePos}"),
             _buildDetailRow(Icons.male, "Nama Ayah", identitas.namaAyah),
           ],
         ),

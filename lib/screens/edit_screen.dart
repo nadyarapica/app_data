@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // Import Supabase
 import '../models/identitas.dart';
 import '../data/identitas_data.dart';
 
@@ -15,7 +16,7 @@ class EditScreen extends StatefulWidget {
 class _EditScreenState extends State<EditScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // Controllers
+  // Controllers untuk semua input field
   late TextEditingController _nisnController;
   late TextEditingController _namaController;
   late TextEditingController _jkController;
@@ -30,17 +31,21 @@ class _EditScreenState extends State<EditScreen> {
   late TextEditingController _desaController;
   late TextEditingController _kecamatanController;
   late TextEditingController _kabupatenController;
-  late TextEditingController _provinsiController;
   late TextEditingController _kodePosController;
   late TextEditingController _ayahController;
   late TextEditingController _ibuController;
   late TextEditingController _waliController;
   late TextEditingController _alamatOrtuController;
 
+  // List untuk menyimpan hasil query dusun dari tabel Supabase
+  List<String> _dusunSuggestions = [];
+
   @override
   void initState() {
     super.initState();
     final data = widget.identitas;
+
+    // Isi controller dari data yang dikirim lewat parameter
     _nisnController = TextEditingController(text: data.nisn);
     _namaController = TextEditingController(text: data.namaLengkap);
     _jkController = TextEditingController(text: data.jenisKelamin);
@@ -55,15 +60,58 @@ class _EditScreenState extends State<EditScreen> {
     _desaController = TextEditingController(text: data.desa);
     _kecamatanController = TextEditingController(text: data.kecamatan);
     _kabupatenController = TextEditingController(text: data.kabupaten);
-    _provinsiController = TextEditingController(text: data.provinsi);
     _kodePosController = TextEditingController(text: data.kodePos);
     _ayahController = TextEditingController(text: data.namaAyah);
     _ibuController = TextEditingController(text: data.namaIbu);
     _waliController = TextEditingController(text: data.namaWali ?? "");
     _alamatOrtuController =
         TextEditingController(text: data.alamatOrangTua);
+
+    _fetchDusunSuggestions(); // Ambil daftar dusun dari Supabase
   }
 
+  /// Ambil semua dusun unik dari tabel `wilayah` di Supabase
+  Future<void> _fetchDusunSuggestions() async {
+    final supabase = Supabase.instance.client;
+
+    final response = await supabase
+        .from('wilayah')
+        .select('dusun')
+        .order('dusun', ascending: true);
+
+    setState(() {
+      _dusunSuggestions =
+          (response as List).map((e) => e['dusun'] as String).toList();
+    });
+  }
+
+  /// Jika dusun dipilih → otomatis ambil data desa, kecamatan, kabupaten, kode pos
+  Future<void> _fetchWilayahByDusun(String dusun) async {
+    try {
+      final supabase = Supabase.instance.client;
+
+      final data = await supabase
+          .from('wilayah')
+          .select('desa, kecamatan, kabupaten, kode_pos')
+          .eq('dusun', dusun)
+          .maybeSingle();
+
+      if (data != null) {
+        setState(() {
+          _desaController.text = data['desa'] ?? '';
+          _kecamatanController.text = data['kecamatan'] ?? '';
+          _kabupatenController.text = data['kabupaten'] ?? '';
+          _kodePosController.text = data['kode_pos'] ?? '';
+        });
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Gagal ambil data wilayah: $e")),
+      );
+    }
+  }
+
+  /// Update data identitas di list IdentitasData
   void _updateStudent() {
     if (_formKey.currentState!.validate()) {
       IdentitasData.daftar[widget.index] = Identitas(
@@ -81,7 +129,6 @@ class _EditScreenState extends State<EditScreen> {
         desa: _desaController.text,
         kecamatan: _kecamatanController.text,
         kabupaten: _kabupatenController.text,
-        provinsi: _provinsiController.text,
         kodePos: _kodePosController.text,
         namaAyah: _ayahController.text,
         namaIbu: _ibuController.text,
@@ -92,6 +139,7 @@ class _EditScreenState extends State<EditScreen> {
     }
   }
 
+  /// Widget input field biasa
   Widget _buildInputField(String label, TextEditingController controller,
       {String? Function(String?)? validator}) {
     return Card(
@@ -105,9 +153,42 @@ class _EditScreenState extends State<EditScreen> {
         child: TextFormField(
           controller: controller,
           validator: validator ?? (val) => val!.isEmpty ? "Wajib diisi" : null,
-          decoration: InputDecoration(labelText: label, border: InputBorder.none),
+          decoration:
+              InputDecoration(labelText: label, border: InputBorder.none),
         ),
       ),
+    );
+  }
+
+  /// Widget khusus untuk input Dusun dengan Autocomplete
+  Widget _buildDusunAutocomplete() {
+    return Autocomplete<String>(
+      optionsBuilder: (TextEditingValue textEditingValue) {
+        if (textEditingValue.text.isEmpty) {
+          return const Iterable<String>.empty();
+        }
+        return _dusunSuggestions.where((String option) {
+          return option
+              .toLowerCase()
+              .contains(textEditingValue.text.toLowerCase());
+        });
+      },
+      onSelected: (String selection) {
+        _dusunController.text = selection;
+        _fetchWilayahByDusun(selection); // ambil data otomatis
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+        controller.text = _dusunController.text;
+        return TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          decoration: const InputDecoration(
+            labelText: "Dusun",
+            border: OutlineInputBorder(),
+          ),
+          onEditingComplete: onEditingComplete,
+        );
+      },
     );
   }
 
@@ -130,8 +211,8 @@ class _EditScreenState extends State<EditScreen> {
             child: Column(
               children: [
                 const Text("Data Pribadi",
-                    style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold)),
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 _buildInputField("NISN", _nisnController),
                 _buildInputField("Nama Lengkap", _namaController),
                 _buildInputField("Jenis Kelamin", _jkController),
@@ -143,21 +224,20 @@ class _EditScreenState extends State<EditScreen> {
 
                 const SizedBox(height: 12),
                 const Text("Alamat",
-                    style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold)),
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 _buildInputField("Jalan", _jalanController),
                 _buildInputField("RT/RW", _rtRwController),
-                _buildInputField("Dusun", _dusunController),
+                _buildDusunAutocomplete(), // 🔹 pakai autocomplete
                 _buildInputField("Desa", _desaController),
                 _buildInputField("Kecamatan", _kecamatanController),
                 _buildInputField("Kabupaten", _kabupatenController),
-                _buildInputField("Provinsi", _provinsiController),
                 _buildInputField("Kode Pos", _kodePosController),
 
                 const SizedBox(height: 12),
                 const Text("Orang Tua/Wali",
-                    style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold)),
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 _buildInputField("Nama Ayah", _ayahController),
                 _buildInputField("Nama Ibu", _ibuController),
                 _buildInputField("Nama Wali (opsional)", _waliController,
