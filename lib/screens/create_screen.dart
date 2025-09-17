@@ -2,7 +2,6 @@ import 'package:app_data/services/supabase_service.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/identitas.dart';
-import '../data/identitas_data.dart';
 
 class IdentitasFormPage extends StatefulWidget {
   final Identitas? identitas;
@@ -21,11 +20,11 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
   final SupabaseService supabaseService = SupabaseService();
 
   // 🔹 Untuk Autocomplete Dusun
-  List<String> _dusunSuggestions = []; // daftar dusun dari database
+  List<String> _dusunSuggestions = [];
   final TextEditingController _dusunController = TextEditingController();
   String? _selectedDusun;
 
-  // Controllers untuk field lain
+  // Controllers field
   final _nisnController = TextEditingController();
   final _namaController = TextEditingController();
   final _jkController = TextEditingController();
@@ -50,7 +49,7 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
 
-    // isi form jika ada data identitas sebelumnya
+    // isi form jika edit data
     if (widget.identitas != null) {
       final i = widget.identitas!;
       _nisnController.text = i.nisn;
@@ -74,7 +73,6 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
       _alamatOrtuController.text = i.alamatOrangTua;
     }
 
-    // 🔹 Ambil daftar dusun dari tabel wilayah
     _fetchDusunSuggestions();
   }
 
@@ -84,7 +82,7 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
     super.dispose();
   }
 
-  // 🔹 Ambil semua dusun dari tabel "wilayah"
+  // 🔹 Ambil daftar dusun
   Future<void> _fetchDusunSuggestions() async {
     try {
       final supabase = Supabase.instance.client;
@@ -96,16 +94,15 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
       });
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Gagal ambil daftar dusun: $e")),
+        SnackBar(content: Text("Gagal ambil dusun: $e")),
       );
     }
   }
 
-  // 🔹 Ambil data wilayah berdasarkan dusun yang dipilih
+  // 🔹 Isi otomatis desa/kecamatan/dll
   Future<void> _fetchWilayahByDusun(String dusun) async {
     try {
       final supabase = Supabase.instance.client;
-
       final data = await supabase
           .from('wilayah')
           .select('desa, kecamatan, kabupaten, kode_pos')
@@ -122,53 +119,78 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Gagal ambil data wilayah: $e")),
+        SnackBar(content: Text("Gagal ambil wilayah: $e")),
       );
     }
   }
 
-  void _saveIdentitas() {
+  // 🔹 Simpan ke Supabase
+  Future<void> _saveIdentitas() async {
     if (_formKey.currentState!.validate()) {
-      final identitas = Identitas(
-        nisn: _nisnController.text,
-        namaLengkap: _namaController.text,
-        jenisKelamin: _jkController.text,
-        agama: _agamaController.text,
-        tempatLahir: _tempatController.text,
-        tanggalLahir: _tanggalController.text,
-        noHp: _hpController.text,
-        nik: _nikController.text,
-        jalan: _jalanController.text,
-        rtRw: _rtRwController.text,
-        dusun: _dusunController.text,
-        desa: _desaController.text,
-        kecamatan: _kecamatanController.text,
-        kabupaten: _kabupatenController.text,
-        kodePos: _kodePosController.text,
-        namaAyah: _ayahController.text,
-        namaIbu: _ibuController.text,
-        namaWali: _waliController.text.isEmpty ? null : _waliController.text,
-        alamatOrangTua: _alamatOrtuController.text,
-      );
+     final identitas = Identitas(
+  nisn: _nisnController.text,
+  namaLengkap: _namaController.text,
+  jenisKelamin: _jkController.text,
+  agama: _agamaController.text,
+  tempatLahir: _tempatController.text,
+  tanggalLahir: _tanggalController.text,
+  noHp: _hpController.text,
+  nik: _nikController.text,
+  jalan: _jalanController.text,
+  rtRw: _rtRwController.text,
+  dusun: _dusunController.text,
+  desa: _desaController.text,
+  kecamatan: _kecamatanController.text,
+  kabupaten: _kabupatenController.text,
+  kodePos: _kodePosController.text,
+  namaAyah: _ayahController.text.isNotEmpty ? _ayahController.text : "Tidak diketahui",
+  namaIbu: _ibuController.text.isNotEmpty ? _ibuController.text : "Tidak diketahui",
+  namaWali: _waliController.text.isEmpty ? "" : _waliController.text,
+  alamatOrangTua: _alamatOrtuController.text.isEmpty ? "" : _alamatOrtuController.text,
+);
 
-      if (widget.identitas == null) {
-        IdentitasData.daftar.add(identitas);
+
+      try {
+        if (widget.identitas == null) {
+          // CREATE
+          await supabaseService.insertIdentitas(identitas);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Data berhasil disimpan ke Supabase")),
+          );
+        } else {
+          // UPDATE
+          final supabase = Supabase.instance.client;
+          final existing = await supabase
+              .from('siswa')
+              .select('id')
+              .eq('nisn', widget.identitas!.nisn)
+              .maybeSingle();
+
+          if (existing != null) {
+            final siswaId = existing['id'] as int;
+          await supabaseService.updateIdentitas(identitas.id!, identitas);
+
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text("Data berhasil diperbarui")),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text("Data lama tidak ditemukan")),
+            );
+          }
+        }
+
+        Navigator.pop(context);
+      } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Identitas berhasil ditambahkan')),
-        );
-      } else {
-        final index = IdentitasData.daftar
-            .indexWhere((e) => e.nisn == widget.identitas!.nisn);
-        if (index != -1) IdentitasData.daftar[index] = identitas;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Data berhasil diperbarui')),
+          SnackBar(content: Text("Gagal simpan: $e")),
         );
       }
-
-      Navigator.pop(context);
     }
   }
 
+  // builder field
   Widget _buildInput(IconData icon, String label, TextEditingController c,
       {bool required = true, TextInputType? type}) {
     return Card(
@@ -194,9 +216,8 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.identitas == null
-            ? "Tambah Identitas"
-            : "Edit Identitas"),
+        title:
+            Text(widget.identitas == null ? "Tambah Identitas" : "Edit Identitas"),
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
@@ -211,97 +232,113 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
         child: TabBarView(
           controller: _tabController,
           children: [
-            // 🔹 Tab Data Pribadi
+            // Data Pribadi
             ListView(
-              padding: const EdgeInsets.all(12),
-              children: [
-                _buildInput(Icons.badge, "NISN", _nisnController,
-                    type: TextInputType.number),
-                _buildInput(Icons.person, "Nama Lengkap", _namaController),
+  padding: const EdgeInsets.all(12),
+  children: [
+    _buildInput(Icons.badge, "NISN", _nisnController,
+        type: TextInputType.number),
+    _buildInput(Icons.person, "Nama Lengkap", _namaController),
 
-                // Dropdown Jenis Kelamin
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.wc),
-                    labelText: "Jenis Kelamin",
-                    border: OutlineInputBorder(),
-                  ),
-                  value: _jkController.text.isNotEmpty
-                      ? _jkController.text
-                      : null,
-                  items: ["Laki-laki", "Perempuan"]
-                      .map((jk) =>
-                          DropdownMenuItem(value: jk, child: Text(jk)))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) _jkController.text = value;
-                  },
-                ),
-                const SizedBox(height: 12),
+    DropdownButtonFormField<String>(
+      decoration: const InputDecoration(
+        prefixIcon: Icon(Icons.wc),
+        labelText: "Jenis Kelamin",
+        border: OutlineInputBorder(),
+      ),
+      value: _jkController.text.isNotEmpty ? _jkController.text : null,
+      items: ["Laki-laki", "Perempuan"]
+          .map((jk) => DropdownMenuItem(value: jk, child: Text(jk)))
+          .toList(),
+      onChanged: (value) {
+        if (value != null) _jkController.text = value;
+      },
+    ),
+    const SizedBox(height: 12),
 
-                // Dropdown Agama
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.account_balance),
-                    labelText: "Agama",
-                    border: OutlineInputBorder(),
-                  ),
-                  value: _agamaController.text.isNotEmpty
-                      ? _agamaController.text
-                      : null,
-                  items: [
-                    "Islam",
-                    "Kristen",
-                    "Katolik",
-                    "Hindu",
-                    "Buddha",
-                    "Konghucu"
-                  ]
-                      .map((agama) => DropdownMenuItem(
-                          value: agama, child: Text(agama)))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) _agamaController.text = value;
-                  },
-                ),
-                const SizedBox(height: 12),
+    DropdownButtonFormField<String>(
+      decoration: const InputDecoration(
+        prefixIcon: Icon(Icons.account_balance),
+        labelText: "Agama",
+        border: OutlineInputBorder(),
+      ),
+      value: _agamaController.text.isNotEmpty ? _agamaController.text : null,
+      items: [
+        "Islam",
+        "Kristen",
+        "Katolik",
+        "Hindu",
+        "Buddha",
+        "Konghucu"
+      ]
+          .map((agama) => DropdownMenuItem(value: agama, child: Text(agama)))
+          .toList(),
+      onChanged: (value) {
+        if (value != null) _agamaController.text = value;
+      },
+    ),
+    const SizedBox(height: 12),
 
-                _buildInput(Icons.location_city, "Tempat Lahir",
-                    _tempatController),
-                _buildInput(Icons.calendar_today, "Tanggal Lahir",
-                    _tanggalController),
-                _buildInput(Icons.phone, "No. HP", _hpController,
-                    type: TextInputType.phone),
-                _buildInput(Icons.credit_card, "NIK", _nikController),
-              ],
-            ),
+    _buildInput(Icons.location_city, "Tempat Lahir", _tempatController),
 
-            // 🔹 Tab Alamat
+    // Ganti input tanggal menjadi DatePicker
+    Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: ListTile(
+        leading: const Icon(Icons.calendar_today, color: Colors.blueAccent),
+        title: TextFormField(
+          controller: _tanggalController,
+          readOnly: true,
+          onTap: () async {
+            DateTime? pickedDate = await showDatePicker(
+              context: context,
+              initialDate: DateTime.now(),
+              firstDate: DateTime(1900),
+              lastDate: DateTime.now(),
+            );
+            if (pickedDate != null) {
+              _tanggalController.text =
+                  pickedDate.toIso8601String().split('T')[0]; // YYYY-MM-DD
+            }
+          },
+          validator: (val) =>
+              (val == null || val.isEmpty) ? "Wajib diisi" : null,
+          decoration: const InputDecoration(
+            labelText: "Tanggal Lahir",
+            border: InputBorder.none,
+          ),
+        ),
+      ),
+    ),
+
+    _buildInput(Icons.phone, "No. HP", _hpController,
+        type: TextInputType.phone),
+    _buildInput(Icons.credit_card, "NIK", _nikController),
+  ],
+),
+
+
+            // Alamat
             ListView(
               padding: const EdgeInsets.all(12),
               children: [
                 _buildInput(Icons.map, "Jalan", _jalanController),
-                _buildInput(
-                    Icons.format_list_numbered, "RT/RW", _rtRwController),
+                _buildInput(Icons.format_list_numbered, "RT/RW", _rtRwController),
 
-                // 🔹 Autocomplete untuk Dusun
                 Card(
                   margin: const EdgeInsets.symmetric(vertical: 6),
                   child: ListTile(
                     leading: const Icon(Icons.home_work, color: Colors.blue),
                     title: Autocomplete<String>(
-                      optionsBuilder: (TextEditingValue textEditingValue) {
-                        if (textEditingValue.text.isEmpty) {
-                          return const Iterable<String>.empty();
-                        }
-                        return _dusunSuggestions.where((dusun) =>
-                            dusun.toLowerCase().contains(
-                                textEditingValue.text.toLowerCase()));
+                      optionsBuilder: (TextEditingValue val) {
+                        if (val.text.isEmpty) return const Iterable<String>.empty();
+                        return _dusunSuggestions.where((d) =>
+                            d.toLowerCase().contains(val.text.toLowerCase()));
                       },
                       onSelected: (String selection) {
                         _selectedDusun = selection;
                         _dusunController.text = selection;
-                        _fetchWilayahByDusun(selection); // 🔹 isi otomatis
+                        _fetchWilayahByDusun(selection);
                       },
                       fieldViewBuilder: (context, controller, focusNode,
                           onEditingComplete) {
@@ -320,31 +357,25 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
                   ),
                 ),
 
-                // Field otomatis terisi
                 _buildInput(Icons.location_on, "Desa", _desaController),
-                _buildInput(
-                    Icons.apartment, "Kecamatan", _kecamatanController),
-                _buildInput(
-                    Icons.location_city, "Kabupaten", _kabupatenController),
-                _buildInput(Icons.local_post_office, "Kode Pos",
-                    _kodePosController,
+                _buildInput(Icons.apartment, "Kecamatan", _kecamatanController),
+                _buildInput(Icons.location_city, "Kabupaten", _kabupatenController),
+                _buildInput(Icons.local_post_office, "Kode Pos", _kodePosController,
                     type: TextInputType.number),
               ],
             ),
 
-            // 🔹 Tab Orang Tua / Wali
+            // Ortu / Wali
             ListView(
-              padding: const EdgeInsets.all(12),
-              children: [
-                _buildInput(Icons.male, "Nama Ayah", _ayahController),
-                _buildInput(Icons.female, "Nama Ibu", _ibuController),
-                _buildInput(Icons.group, "Nama Wali (opsional)",
-                    _waliController,
-                    required: false),
-                _buildInput(Icons.home, "Alamat Orang Tua",
-                    _alamatOrtuController),
-              ],
-            ),
+             padding: const EdgeInsets.all(12),
+               children: [
+              _buildInput(Icons.male, "Nama Ayah", _ayahController, required: true),
+              _buildInput(Icons.female, "Nama Ibu", _ibuController, required: true),
+               _buildInput(Icons.group, "Nama Wali (opsional)", _waliController, required: false),
+    _buildInput(Icons.home, "Alamat Orang Tua", _alamatOrtuController, required: false),
+  ],
+)
+
           ],
         ),
       ),

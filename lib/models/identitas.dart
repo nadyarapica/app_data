@@ -1,25 +1,28 @@
 class Identitas {
-  String nisn;
-  String namaLengkap;
-  String jenisKelamin;
-  String agama;
-  String tempatLahir;
-  String tanggalLahir;
-  String noHp;
-  String nik;
-  String jalan;
-  String rtRw;
-  String dusun;
-  String desa;
-  String kecamatan;
-  String kabupaten;
-  String kodePos;
-  String namaAyah;
-  String namaIbu;
-  String? namaWali;
-  String alamatOrangTua;
+  final int? id;  // ✅ tambahkan ini
+
+  final String nisn;
+  final String namaLengkap;
+  final String jenisKelamin;
+  final String agama;
+  final String tempatLahir;
+  final String tanggalLahir;
+  final String noHp;
+  final String nik;
+  final String jalan;
+  final String rtRw;
+  final String dusun;
+  final String desa;
+  final String kecamatan;
+  final String kabupaten;
+  final String kodePos;
+  final String namaAyah;
+  final String namaIbu;
+  final String? namaWali;
+  final String alamatOrangTua;
 
   Identitas({
+    this.id,   // ✅ jangan lupa
     required this.nisn,
     required this.namaLengkap,
     required this.jenisKelamin,
