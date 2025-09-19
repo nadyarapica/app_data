@@ -1,6 +1,5 @@
 class Identitas {
-  final int? id;  // ✅ tambahkan ini
-
+  final String? id;
   final String nisn;
   final String namaLengkap;
   final String jenisKelamin;
@@ -22,7 +21,7 @@ class Identitas {
   final String alamatOrangTua;
 
   Identitas({
-    this.id,   // ✅ jangan lupa
+    this.id,
     required this.nisn,
     required this.namaLengkap,
     required this.jenisKelamin,
@@ -43,4 +42,54 @@ class Identitas {
     this.namaWali,
     required this.alamatOrangTua,
   });
+
+  factory Identitas.fromJson(Map<String, dynamic> json) {
+    return Identitas(
+      id: json['id']?.toString(),
+      nisn: json['nisn'] ?? '',
+      namaLengkap: json['nama_lengkap'] ?? '',
+      jenisKelamin: json['jenis_kelamin'] ?? '',
+      agama: json['agama'] ?? '',
+      tempatLahir: json['tempat_lahir'] ?? '',
+      tanggalLahir: json['tanggal_lahir'] ?? '',
+      noHp: json['no_hp'] ?? '',
+      nik: json['nik'] ?? '',
+      jalan: json['jalan'] ?? '',
+      rtRw: json['rt_rw'] ?? '',
+      dusun: json['dusun'] ?? '',
+      desa: json['desa'] ?? '',
+      kecamatan: json['kecamatan'] ?? '',
+      kabupaten: json['kabupaten'] ?? '',
+      kodePos: json['kode_pos'] ?? '',
+      namaAyah: json['nama_ayah'] ?? '',
+      namaIbu: json['nama_ibu'] ?? '',
+      namaWali: json['nama_wali'],
+      alamatOrangTua: json['alamat_orang_tua'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'nisn': nisn,
+      'nama_lengkap': namaLengkap,
+      'jenis_kelamin': jenisKelamin,
+      'agama': agama,
+      'tempat_lahir': tempatLahir,
+      'tanggal_lahir': tanggalLahir,
+      'no_hp': noHp,
+      'nik': nik,
+      'jalan': jalan,
+      'rt_rw': rtRw,
+      'dusun': dusun,
+      'desa': desa,
+      'kecamatan': kecamatan,
+      'kabupaten': kabupaten,
+      'kode_pos': kodePos,
+      'nama_ayah': namaAyah,
+      'nama_ibu': namaIbu,
+      'nama_wali': namaWali,
+      'alamat_orang_tua': alamatOrangTua,
+    };
+  }
 }

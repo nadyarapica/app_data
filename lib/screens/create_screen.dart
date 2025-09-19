@@ -1,7 +1,9 @@
-import 'package:app_data/services/supabase_service.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/services.dart'; // Untuk inputFormatters
 import '../models/identitas.dart';
+import '../services/supabase_service.dart';
+import '../widgets/success_dialog.dart';
 
 class IdentitasFormPage extends StatefulWidget {
   final Identitas? identitas;
@@ -19,7 +21,7 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
 
   final SupabaseService supabaseService = SupabaseService();
 
-  // 🔹 Untuk Autocomplete Dusun
+  // Untuk Autocomplete Dusun
   List<String> _dusunSuggestions = [];
   final TextEditingController _dusunController = TextEditingController();
   String? _selectedDusun;
@@ -49,7 +51,6 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
 
-    // isi form jika edit data
     if (widget.identitas != null) {
       final i = widget.identitas!;
       _nisnController.text = i.nisn;
@@ -79,27 +80,42 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
   @override
   void dispose() {
     _tabController.dispose();
+    _nisnController.dispose();
+    _namaController.dispose();
+    _jkController.dispose();
+    _agamaController.dispose();
+    _tempatController.dispose();
+    _tanggalController.dispose();
+    _hpController.dispose();
+    _nikController.dispose();
+    _jalanController.dispose();
+    _rtRwController.dispose();
+    _dusunController.dispose();
+    _desaController.dispose();
+    _kecamatanController.dispose();
+    _kabupatenController.dispose();
+    _kodePosController.dispose();
+    _ayahController.dispose();
+    _ibuController.dispose();
+    _waliController.dispose();
+    _alamatOrtuController.dispose();
     super.dispose();
   }
 
-  // 🔹 Ambil daftar dusun
   Future<void> _fetchDusunSuggestions() async {
     try {
       final supabase = Supabase.instance.client;
       final data = await supabase.from('wilayah').select('dusun');
-
       setState(() {
-        _dusunSuggestions =
-            (data as List).map((row) => row['dusun'] as String).toList();
+        _dusunSuggestions = (data as List).map((row) => row['dusun'] as String).toList();
       });
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Gagal ambil dusun: $e")),
-      );
+      if (mounted) {
+        SuccessDialog.showError(context, "Gagal ambil dusun: $e");
+      }
     }
   }
 
-  // 🔹 Isi otomatis desa/kecamatan/dll
   Future<void> _fetchWilayahByDusun(String dusun) async {
     try {
       final supabase = Supabase.instance.client;
@@ -118,81 +134,82 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
         });
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Gagal ambil wilayah: $e")),
-      );
-    }
-  }
-
-  // 🔹 Simpan ke Supabase
-  Future<void> _saveIdentitas() async {
-    if (_formKey.currentState!.validate()) {
-     final identitas = Identitas(
-  nisn: _nisnController.text,
-  namaLengkap: _namaController.text,
-  jenisKelamin: _jkController.text,
-  agama: _agamaController.text,
-  tempatLahir: _tempatController.text,
-  tanggalLahir: _tanggalController.text,
-  noHp: _hpController.text,
-  nik: _nikController.text,
-  jalan: _jalanController.text,
-  rtRw: _rtRwController.text,
-  dusun: _dusunController.text,
-  desa: _desaController.text,
-  kecamatan: _kecamatanController.text,
-  kabupaten: _kabupatenController.text,
-  kodePos: _kodePosController.text,
-  namaAyah: _ayahController.text.isNotEmpty ? _ayahController.text : "Tidak diketahui",
-  namaIbu: _ibuController.text.isNotEmpty ? _ibuController.text : "Tidak diketahui",
-  namaWali: _waliController.text.isEmpty ? "" : _waliController.text,
-  alamatOrangTua: _alamatOrtuController.text.isEmpty ? "" : _alamatOrtuController.text,
-);
-
-
-      try {
-        if (widget.identitas == null) {
-          // CREATE
-          await supabaseService.insertIdentitas(identitas);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Data berhasil disimpan ke Supabase")),
-          );
-        } else {
-          // UPDATE
-          final supabase = Supabase.instance.client;
-          final existing = await supabase
-              .from('siswa')
-              .select('id')
-              .eq('nisn', widget.identitas!.nisn)
-              .maybeSingle();
-
-          if (existing != null) {
-            final siswaId = existing['id'] as int;
-          await supabaseService.updateIdentitas(identitas.id!, identitas);
-
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Data berhasil diperbarui")),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Data lama tidak ditemukan")),
-            );
-          }
-        }
-
-        Navigator.pop(context);
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Gagal simpan: $e")),
-        );
+      if (mounted) {
+        SuccessDialog.showError(context, "Gagal ambil wilayah: $e");
       }
     }
   }
 
-  // builder field
+  Future<void> _saveIdentitas() async {
+    if (_formKey.currentState!.validate()) {
+      LoadingDialog.show(
+        context, 
+        message: widget.identitas == null ? 'Menyimpan data...' : 'Memperbarui data...'
+      );
+
+      try {
+        final identitas = Identitas(
+          id: widget.identitas?.id,
+          nisn: _nisnController.text.trim(),
+          namaLengkap: _namaController.text.trim(),
+          jenisKelamin: _jkController.text.trim(),
+          agama: _agamaController.text.trim(),
+          tempatLahir: _tempatController.text.trim(),
+          tanggalLahir: _tanggalController.text.trim(),
+          noHp: _hpController.text.trim(),
+          nik: _nikController.text.trim(),
+          jalan: _jalanController.text.trim(),
+          rtRw: _rtRwController.text.trim(),
+          dusun: _dusunController.text.trim(),
+          desa: _desaController.text.trim(),
+          kecamatan: _kecamatanController.text.trim(),
+          kabupaten: _kabupatenController.text.trim(),
+          kodePos: _kodePosController.text.trim(),
+          namaAyah: _ayahController.text.trim().isNotEmpty ? _ayahController.text.trim() : "Tidak diketahui",
+          namaIbu: _ibuController.text.trim().isNotEmpty ? _ibuController.text.trim() : "Tidak diketahui",
+          namaWali: _waliController.text.trim().isEmpty ? null : _waliController.text.trim(),
+          alamatOrangTua: _alamatOrtuController.text.trim(),
+        );
+
+        if (widget.identitas == null) {
+          await supabaseService.insertIdentitas(identitas);
+          
+          if (mounted) {
+            LoadingDialog.hide(context);
+            SuccessDialog.showSaveSuccess(
+              context,
+              onConfirm: () {
+                Navigator.pop(context, true);
+              },
+            );
+          }
+        } else {
+          if (widget.identitas!.id == null || widget.identitas!.id!.isEmpty) {
+            throw Exception("ID tidak valid untuk update");
+          }
+          await supabaseService.updateIdentitas(widget.identitas!.id!, identitas);
+          
+          if (mounted) {
+            LoadingDialog.hide(context);
+            SuccessDialog.showUpdateSuccess(
+              context,
+              onConfirm: () {
+                Navigator.pop(context, true);
+              },
+            );
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          LoadingDialog.hide(context);
+          SuccessDialog.showError(context, "Gagal simpan: $e");
+        }
+      }
+    }
+  }
+
   Widget _buildInput(IconData icon, String label, TextEditingController c,
-      {bool required = true, TextInputType? type}) {
+      {bool required = true, TextInputType? type, bool digitsOnly = false}) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: ListTile(
@@ -200,8 +217,15 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
         title: TextFormField(
           controller: c,
           keyboardType: type,
+          inputFormatters: digitsOnly
+              ? [FilteringTextInputFormatter.digitsOnly] // Batasi hanya angka
+              : label == "RT/RW"
+                  ? [
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d/]')), // Izinkan angka dan tanda "/"
+                    ]
+                  : null,
           validator: required
-              ? (val) => (val == null || val.isEmpty) ? "Wajib diisi" : null
+              ? (val) => (val == null || val.trim().isEmpty) ? "Wajib diisi" : null
               : null,
           decoration: InputDecoration(
             labelText: label,
@@ -216,10 +240,25 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title:
-            Text(widget.identitas == null ? "Tambah Identitas" : "Edit Identitas"),
+        title: Text(
+          widget.identitas == null ? "Tambah Identitas" : "Edit Identitas",
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.blue, Colors.purple],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         bottom: TabBar(
           controller: _tabController,
+          indicatorColor: Colors.white,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
           tabs: const [
             Tab(icon: Icon(Icons.person), text: "Pribadi"),
             Tab(icon: Icon(Icons.home), text: "Alamat"),
@@ -232,99 +271,99 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
         child: TabBarView(
           controller: _tabController,
           children: [
-            // Data Pribadi
             ListView(
-  padding: const EdgeInsets.all(12),
-  children: [
-    _buildInput(Icons.badge, "NISN", _nisnController,
-        type: TextInputType.number),
-    _buildInput(Icons.person, "Nama Lengkap", _namaController),
-
-    DropdownButtonFormField<String>(
-      decoration: const InputDecoration(
-        prefixIcon: Icon(Icons.wc),
-        labelText: "Jenis Kelamin",
-        border: OutlineInputBorder(),
-      ),
-      value: _jkController.text.isNotEmpty ? _jkController.text : null,
-      items: ["Laki-laki", "Perempuan"]
-          .map((jk) => DropdownMenuItem(value: jk, child: Text(jk)))
-          .toList(),
-      onChanged: (value) {
-        if (value != null) _jkController.text = value;
-      },
-    ),
-    const SizedBox(height: 12),
-
-    DropdownButtonFormField<String>(
-      decoration: const InputDecoration(
-        prefixIcon: Icon(Icons.account_balance),
-        labelText: "Agama",
-        border: OutlineInputBorder(),
-      ),
-      value: _agamaController.text.isNotEmpty ? _agamaController.text : null,
-      items: [
-        "Islam",
-        "Kristen",
-        "Katolik",
-        "Hindu",
-        "Buddha",
-        "Konghucu"
-      ]
-          .map((agama) => DropdownMenuItem(value: agama, child: Text(agama)))
-          .toList(),
-      onChanged: (value) {
-        if (value != null) _agamaController.text = value;
-      },
-    ),
-    const SizedBox(height: 12),
-
-    _buildInput(Icons.location_city, "Tempat Lahir", _tempatController),
-
-    // Ganti input tanggal menjadi DatePicker
-    Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: ListTile(
-        leading: const Icon(Icons.calendar_today, color: Colors.blueAccent),
-        title: TextFormField(
-          controller: _tanggalController,
-          readOnly: true,
-          onTap: () async {
-            DateTime? pickedDate = await showDatePicker(
-              context: context,
-              initialDate: DateTime.now(),
-              firstDate: DateTime(1900),
-              lastDate: DateTime.now(),
-            );
-            if (pickedDate != null) {
-              _tanggalController.text =
-                  pickedDate.toIso8601String().split('T')[0]; // YYYY-MM-DD
-            }
-          },
-          validator: (val) =>
-              (val == null || val.isEmpty) ? "Wajib diisi" : null,
-          decoration: const InputDecoration(
-            labelText: "Tanggal Lahir",
-            border: InputBorder.none,
-          ),
-        ),
-      ),
-    ),
-
-    _buildInput(Icons.phone, "No. HP", _hpController,
-        type: TextInputType.phone),
-    _buildInput(Icons.credit_card, "NIK", _nikController),
-  ],
-),
-
-
-            // Alamat
+              padding: const EdgeInsets.all(12),
+              children: [
+                _buildInput(Icons.badge, "NISN", _nisnController,
+                    type: TextInputType.number, digitsOnly: true),
+                _buildInput(Icons.person, "Nama Lengkap", _namaController),
+                Card(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  child: ListTile(
+                    leading: const Icon(Icons.wc, color: Colors.blueAccent),
+                    title: DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(
+                        labelText: "Jenis Kelamin",
+                        border: InputBorder.none,
+                      ),
+                      value: _jkController.text.isNotEmpty ? _jkController.text : null,
+                      items: ["Laki-laki", "Perempuan"]
+                          .map((jk) => DropdownMenuItem(value: jk, child: Text(jk)))
+                          .toList(),
+                      validator: (val) => val == null ? "Wajib dipilih" : null,
+                      onChanged: (value) {
+                        if (value != null) _jkController.text = value;
+                      },
+                    ),
+                  ),
+                ),
+                Card(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  child: ListTile(
+                    leading: const Icon(Icons.account_balance, color: Colors.blueAccent),
+                    title: DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(
+                        labelText: "Agama",
+                        border: InputBorder.none,
+                      ),
+                      value: _agamaController.text.isNotEmpty ? _agamaController.text : null,
+                      items: [
+                        "Islam",
+                        "Kristen",
+                        "Katolik",
+                        "Hindu",
+                        "Buddha",
+                        "Konghucu"
+                      ]
+                          .map((agama) => DropdownMenuItem(value: agama, child: Text(agama)))
+                          .toList(),
+                      validator: (val) => val == null ? "Wajib dipilih" : null,
+                      onChanged: (value) {
+                        if (value != null) _agamaController.text = value;
+                      },
+                    ),
+                  ),
+                ),
+                _buildInput(Icons.location_city, "Tempat Lahir", _tempatController),
+                Card(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  child: ListTile(
+                    leading: const Icon(Icons.calendar_today, color: Colors.blueAccent),
+                    title: TextFormField(
+                      controller: _tanggalController,
+                      readOnly: true,
+                      onTap: () async {
+                        DateTime? pickedDate = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.now(),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
+                        );
+                        if (pickedDate != null) {
+                          _tanggalController.text =
+                              pickedDate.toIso8601String().split('T')[0];
+                        }
+                      },
+                      validator: (val) =>
+                          (val == null || val.isEmpty) ? "Wajib diisi" : null,
+                      decoration: const InputDecoration(
+                        labelText: "Tanggal Lahir",
+                        border: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                ),
+                _buildInput(Icons.phone, "No. HP", _hpController,
+                    type: TextInputType.phone, digitsOnly: true),
+                _buildInput(Icons.credit_card, "NIK", _nikController,
+                    type: TextInputType.number, digitsOnly: true),
+              ],
+            ),
             ListView(
               padding: const EdgeInsets.all(12),
               children: [
                 _buildInput(Icons.map, "Jalan", _jalanController),
-                _buildInput(Icons.format_list_numbered, "RT/RW", _rtRwController),
-
+                _buildInput(Icons.format_list_numbered, "RT/RW", _rtRwController, digitsOnly: true),
                 Card(
                   margin: const EdgeInsets.symmetric(vertical: 6),
                   child: ListTile(
@@ -350,32 +389,30 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
                             labelText: "Dusun",
                             border: InputBorder.none,
                           ),
+                          validator: (val) =>
+                              (val == null || val.isEmpty) ? "Wajib diisi" : null,
                           onEditingComplete: onEditingComplete,
                         );
                       },
                     ),
                   ),
                 ),
-
                 _buildInput(Icons.location_on, "Desa", _desaController),
                 _buildInput(Icons.apartment, "Kecamatan", _kecamatanController),
                 _buildInput(Icons.location_city, "Kabupaten", _kabupatenController),
                 _buildInput(Icons.local_post_office, "Kode Pos", _kodePosController,
-                    type: TextInputType.number),
+                    type: TextInputType.number, digitsOnly: true),
               ],
             ),
-
-            // Ortu / Wali
             ListView(
-             padding: const EdgeInsets.all(12),
-               children: [
-              _buildInput(Icons.male, "Nama Ayah", _ayahController, required: true),
-              _buildInput(Icons.female, "Nama Ibu", _ibuController, required: true),
-               _buildInput(Icons.group, "Nama Wali (opsional)", _waliController, required: false),
-    _buildInput(Icons.home, "Alamat Orang Tua", _alamatOrtuController, required: false),
-  ],
-)
-
+              padding: const EdgeInsets.all(12),
+              children: [
+                _buildInput(Icons.male, "Nama Ayah", _ayahController, required: true),
+                _buildInput(Icons.female, "Nama Ibu", _ibuController, required: true),
+                _buildInput(Icons.group, "Nama Wali (opsional)", _waliController, required: false),
+                _buildInput(Icons.home, "Alamat Orang Tua", _alamatOrtuController, required: false),
+              ],
+            ),
           ],
         ),
       ),
@@ -383,6 +420,8 @@ class _IdentitasFormPageState extends State<IdentitasFormPage>
         onPressed: _saveIdentitas,
         icon: const Icon(Icons.save),
         label: const Text("Simpan"),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
       ),
     );
   }
